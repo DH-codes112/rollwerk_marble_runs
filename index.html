@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Rollwerk: a live marble-run physics sandbox.">
+<title>Rollwerk Marble Runs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a workshop pegboard. Live marble run up top, quiet product list and specs below. Left aligned. */
+:root{
+  --board:#d6dfdc;      /* pegboard, painted sage */
+  --hole:#b7c4c0;
+  --paper:#eef2f0;
+  --ink:#1c2a2c;
+  --muted:#53666a;
+  --wood:#d8b27c;       /* Baltic birch face */
+  --wood-edge:#a97c43;  /* birch ply edge */
+  --cobalt:#2c56a0;     /* accent, a cobalt glass marble */
+  --rule:#c3cfcb;
+  --display:"Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
+  --body:"Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --board:#20292b; --hole:#2f3b3e; --paper:#192123; --ink:#e4ece9; --muted:#9db0ad;
+    --wood:#b98d55; --wood-edge:#7a5428; --cobalt:#7aa2ea; --rule:#33403f; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --board:#20292b; --hole:#2f3b3e; --paper:#192123; --ink:#e4ece9; --muted:#9db0ad;
+  --wood:#b98d55; --wood-edge:#7a5428; --cobalt:#7aa2ea; --rule:#33403f; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+header .wrap{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding-block:20px;flex-wrap:wrap}
+.mark{font-family:var(--display);font-weight:800;font-size:1.5rem;letter-spacing:-.02em;display:flex;align-items:center;gap:.45rem}
+.mark i{width:.8em;height:.8em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8 0 18%,transparent 19%),var(--cobalt);display:inline-block}
+nav{display:flex;gap:20px;flex-wrap:wrap}
+nav a{color:var(--muted);text-decoration:none;font-weight:500}
+nav a:hover{color:var(--ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--cobalt);outline-offset:3px;border-radius:4px}
+
+.intro{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 48px;align-items:end;padding-block:24px 28px}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(2.4rem,6vw,4.6rem);line-height:.95;letter-spacing:-.035em;margin:0;text-wrap:balance}
+.intro p{margin:0;color:var(--muted);max-width:44ch}
+
+.stage{background:var(--board);border-radius:14px;overflow:hidden;position:relative}
+canvas{display:block;width:100%;touch-action:none;cursor:crosshair}
+canvas.grab{cursor:grab}
+canvas.grabbing{cursor:grabbing}
+.tally{position:absolute;top:14px;right:16px;display:flex;gap:18px;font-variant-numeric:tabular-nums;pointer-events:none}
+.tally div{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.tally b{font-family:var(--display);font-size:2rem;font-weight:800}
+.tally span{font-size:.8rem;color:var(--muted)}
+.flash b{color:var(--cobalt)}
+
+.controls{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;padding-block:18px 10px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;font-size:.95rem;border-radius:999px;padding:.55em 1.1em;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.primary{background:var(--ink);color:var(--paper)}
+button[aria-pressed="true"]{background:var(--cobalt);border-color:var(--cobalt);color:var(--paper)}
+button:active{transform:translateY(1px)}
+.slider{display:grid;gap:2px;min-width:200px;flex:1 1 200px;max-width:300px}
+.slider label{font-size:.85rem;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.slider output{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--cobalt)}
+.hint{color:var(--muted);font-size:.9rem;margin:0 0 8px;max-width:70ch}
+
+section{padding-block:56px 8px}
+h2{font-family:var(--display);font-weight:800;font-size:clamp(1.7rem,3.4vw,2.4rem);letter-spacing:-.025em;line-height:1.05;margin:0 0 8px}
+.lede{color:var(--muted);margin:0 0 24px;max-width:60ch}
+.sets{list-style:none;margin:0;padding:0;border-top:1.5px solid var(--ink)}
+.sets li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto auto;gap:12px 28px;align-items:center;padding-block:20px;border-bottom:1px solid var(--rule)}
+.sets h3{font-family:var(--display);font-weight:800;font-size:1.4rem;margin:0;letter-spacing:-.01em}
+.sets p{margin:0;color:var(--muted);min-width:0}
+.price{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.sets li.on h3{color:var(--cobalt)}
+
+dl.specs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin:0}
+.specs div{border-top:1.5px solid var(--ink);padding-top:12px}
+.specs dt{color:var(--muted);font-size:.9rem}
+.specs dd{margin:4px 0 0;font-family:var(--display);font-size:1.6rem;font-weight:500;line-height:1.15;letter-spacing:-.01em}
+.specs dd small{display:block;font-family:var(--body);font-size:.9rem;color:var(--muted);margin-top:6px;letter-spacing:0}
+footer{padding-block:64px 32px;color:var(--muted);font-size:.9rem}
+
+@media (max-width:760px){
+  .intro{grid-template-columns:1fr}
+  .sets li{grid-template-columns:minmax(0,1fr) auto}
+  .sets p{grid-column:1/-1;grid-row:2}
+  .sets button{grid-column:1/-1;justify-self:start}
+  dl.specs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tally b{font-size:1.4rem}
+  .slider{max-width:none}
+}
+@media (prefers-reduced-motion: reduce){ button:active{transform:none} }
+</style>
+<style>body{margin:0} img{max-width:100%} [hidden]{display:none!important}</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="mark"><i></i>Rollwerk</div>
+    <nav><a href="#sets">Sets</a><a href="#box">In the box</a></nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="intro">
+      <h1>Move the ramps. Catch the marble.</h1>
+      <p>Rollwerk makes wall-mounted marble runs from Baltic birch. Try one here: drag a ramp to move it, drag its round end to turn it, and tap the board to drop a marble.</p>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="run" tabindex="0" aria-label="Marble run sandbox. Space drops a marble, N selects the next ramp, arrow keys move it, square brackets turn it."></canvas>
+      <div class="tally" aria-live="polite">
+        <div id="inCup"><b id="cupN">0</b><span>in the cup</span></div>
+        <div><b id="missN">0</b><span>missed</span></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="btns">
+        <button class="primary" id="drop" type="button">Drop a marble</button>
+        <button id="auto" type="button" aria-pressed="true">Keep dropping</button>
+        <button id="reset" type="button">Reset layout</button>
+      </div>
+      <div class="slider">
+        <label for="grav">Gravity <output id="gravOut" for="grav">Earth, 9.81 m/s²</output></label>
+        <input id="grav" type="range" min="1.62" max="24.79" step="0.01" value="9.81" list="planets">
+        <datalist id="planets"><option value="1.62"></option><option value="3.71"></option><option value="9.81"></option><option value="24.79"></option></datalist>
+      </div>
+      <div class="slider">
+        <label for="bounce">Bounce <output id="bounceOut" for="bounce">0.45, glass on birch</output></label>
+        <input id="bounce" type="range" min="0.05" max="0.95" step="0.05" value="0.45">
+      </div>
+    </div>
+    <p class="hint">Keyboard: Space drops a marble, N picks the next ramp, arrow keys move it, [ and ] turn it.</p>
+  </div>
+
+  <section id="sets">
+    <div class="wrap">
+      <h2>Three sets, endless layouts</h2>
+      <p class="lede">Every piece hangs on standard 25&nbsp;mm pegboard, so a run is never finished. Load a set into the board above to try it.</p>
+      <ul class="sets">
+        <li data-layout="cascade" class="on">
+          <h3>Cascade</h3>
+          <p>Three long ramps that switch back down the wall. The one most kids start with.</p>
+          <span class="price">€64</span>
+          <button type="button" data-load="cascade">Load Cascade</button>
+        </li>
+        <li data-layout="pins">
+          <h3>Pin Board</h3>
+          <p>A field of 23 beech pins scatters every marble. Two ramps steer the lucky ones home.</p>
+          <span class="price">€89</span>
+          <button type="button" data-load="pins">Load Pin Board</button>
+        </li>
+        <li data-layout="long">
+          <h3>Long Way Down</h3>
+          <p>Four short, steep ramps for tall walls. Marbles pick up real speed by the bottom.</p>
+          <span class="price">€112</span>
+          <button type="button" data-load="long">Load Long Way Down</button>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="box">
+    <div class="wrap">
+      <h2>In the box</h2>
+      <p class="lede">Made in a small workshop near Freiburg. No glue, no plastic, no batteries.</p>
+      <dl class="specs">
+        <div><dt>Ramps</dt><dd>12 mm birch<small>Oiled, edges rounded to 2 mm</small></dd></div>
+        <div><dt>Marbles</dt><dd>25 mm glass<small>Ten shooters per set</small></dd></div>
+        <div><dt>Mounting</dt><dd>25 mm grid<small>Fits most pegboard and our wall panel</small></dd></div>
+        <div><dt>Ages</dt><dd>5 and up<small>Marbles are a choking hazard under 3</small></dd></div>
+      </dl>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">Rollwerk is a demo brand made for this page. The physics is real: gravity, bounce and friction are simulated live in your browser.</div></footer>
+
+<script>
+(() => {
+  const W = 1000, H = 640;           // world units: 1 unit = 1 mm at 1000 units per metre
+  const PX_PER_M = 1000;
+  const R = 12.5;                    // 25 mm shooter marble
+  const RAMP_T = 14;
+  const COLORS = ['#2c56a0','#8e2c3a','#d39b2a','#2f8a7e','#6b3fa0','#c4552d'];
+
+  const canvas = document.getElementById('run');
+  const ctx = canvas.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let g = 9.81, e = 0.45;
+  let balls = [], ramps = [], pegs = [], cup = null, spawn = {x:150,y:30};
+  let cupN = 0, missN = 0, layoutName = 'cascade', selected = -1;
+  let auto = !reduce, lastDrop = 0, flashT = 0;
+
+  const LAYOUTS = {
+    cascade: {
+      spawn:{x:150,y:24},
+      ramps:[[265,170,310,0.24],[520,310,340,-0.22],[290,400,380,0.4]],
+      pegs:[], cup:{x:565,w:150}
+    },
+    pins: {
+      spawn:{x:500,y:24},
+      ramps:[[370,450,300,0.25],[700,520,320,0.12]],
+      pegs:(() => { const p=[]; for(let r=0;r<5;r++){ const n=r%2?4:5; for(let i=0;i<n;i++){ p.push([500+(i-(n-1)/2)*80, 120+r*62]); } } return p.slice(0,23); })(),
+      cup:{x:860,w:120}
+    },
+    long: {
+      spawn:{x:110,y:24},
+      ramps:[[200,120,220,0.42],[380,220,220,-0.42],[230,320,220,0.42],[420,420,220,-0.4]],
+      pegs:[], cup:{x:190,w:130}
+    }
+  };
+
+  function load(name){
+    const L = LAYOUTS[name]; layoutName = name;
+    spawn = {...L.spawn};
+    ramps = L.ramps.map(([x,y,len,a]) => ({x,y,len,a}));
+    pegs = L.pegs.map(([x,y]) => ({x,y,r:6}));
+    cup = L.cup;
+    balls = []; cupN = 0; missN = 0; selected = -1; updateTally();
+    document.querySelectorAll('.sets li').forEach(li => li.classList.toggle('on', li.dataset.layout === name));
+  }
+
+  function cupSegs(){
+    const l = cup.x - cup.w/2, r = cup.x + cup.w/2, top = 540, bot = 618;
+    return [[l,top,l,bot],[l,bot,r,bot],[r,bot,r,top]];
+  }
+  function rampEnds(rp){
+    const dx = Math.cos(rp.a)*rp.len/2, dy = Math.sin(rp.a)*rp.len/2;
+    return [rp.x-dx, rp.y-dy, rp.x+dx, rp.y+dy];
+  }
+
+  function drop(x, y){
+    balls.push({x: x ?? spawn.x + (Math.random()-.5)*6, y: y ?? spawn.y, vx:(Math.random()-.5)*20, vy:0,
+      c: COLORS[(balls.length + cupN + missN) % COLORS.length], counted:false, born: performance.now()});
+    if (balls.length > 60) balls.shift();
+  }
+
+  // capsule collision: ball against segment with half-thickness ht
+  function hitSeg(b, ax, ay, bx, by, ht, mu){
+    const ex = bx-ax, ey = by-ay, len2 = ex*ex+ey*ey;
+    let t = ((b.x-ax)*ex + (b.y-ay)*ey) / len2; t = Math.max(0, Math.min(1, t));
+    const px = ax+ex*t, py = ay+ey*t;
+    let dx = b.x-px, dy = b.y-py; const d2 = dx*dx+dy*dy, min = R+ht;
+    if (d2 >= min*min || d2 === 0) return false;
+    const d = Math.sqrt(d2), nx = dx/d, ny = dy/d;
+    b.x = px + nx*min; b.y = py + ny*min;
+    const vn = b.vx*nx + b.vy*ny;
+    if (vn < 0){
+      const bounce = vn < -40 ? e : 0;           // resting contact: no jitter
+      b.vx -= (1+bounce)*vn*nx; b.vy -= (1+bounce)*vn*ny;
+      // rolling resistance along the surface
+      const tx = -ny, ty = nx, vt = b.vx*tx + b.vy*ty;
+      b.vx -= tx*vt*mu; b.vy -= ty*vt*mu;
+    }
+    return true;
+  }
+
+  function step(dt){
+    const gy = g*PX_PER_M;
+    const segs = [...ramps.map(r => [...rampEnds(r), RAMP_T/2, 0.0015]), ...cupSegs().map(s => [...s, 5, 0.02])];
+    for (const b of balls){
+      b.vy += gy*dt;
+      b.vx *= 0.99995; b.vy *= 0.99995;
+      const sp = Math.hypot(b.vx,b.vy); if (sp > 3000){ b.vx *= 3000/sp; b.vy *= 3000/sp; }
+      b.x += b.vx*dt; b.y += b.vy*dt;
+      for (const s of segs) hitSeg(b, s[0],s[1],s[2],s[3], s[4], s[5]);
+      for (const p of pegs) hitSeg(b, p.x,p.y,p.x+0.01,p.y, p.r, 0.002);
+      if (b.x < R){ b.x = R; b.vx = Math.abs(b.vx)*e; }
+      if (b.x > W-R){ b.x = W-R; b.vx = -Math.abs(b.vx)*e; }
+    }
+    // marble against marble, equal mass
+    for (let i=0;i<balls.length;i++) for (let j=i+1;j<balls.length;j++){
+      const a = balls[i], c = balls[j];
+      const dx = c.x-a.x, dy = c.y-a.y, d2 = dx*dx+dy*dy;
+      if (d2 >= 4*R*R || d2 === 0) continue;
+      const d = Math.sqrt(d2), nx = dx/d, ny = dy/d, o = (2*R-d)/2;
+      a.x -= nx*o; a.y -= ny*o; c.x += nx*o; c.y += ny*o;
+      const rv = (c.vx-a.vx)*nx + (c.vy-a.vy)*ny;
+      if (rv < 0){ const j2 = -(1+e)*rv/2; a.vx -= j2*nx; a.vy -= j2*ny; c.vx += j2*nx; c.vy += j2*ny; }
+    }
+    const l = cup.x - cup.w/2, r = cup.x + cup.w/2;
+    for (const b of balls){
+      if (!b.counted && b.y > 560 && b.x > l && b.x < r){ b.counted = true; cupN++; flashT = 1; updateTally(); }
+    }
+    const before = balls.length;
+    balls = balls.filter(b => {
+      if (b.y > H + 40){ missN++; return false; }
+      return true;
+    });
+    if (balls.length !== before) updateTally();
+    // keep the cup from overflowing
+    const inCup = balls.filter(b => b.counted);
+    if (inCup.length > 7) balls.splice(balls.indexOf(inCup[0]), 1);
+  }
+
+  const cupEl = document.getElementById('inCup');
+  function updateTally(){
+    document.getElementById('cupN').textContent = cupN;
+    document.getElementById('missN').textContent = missN;
+  }
+
+  // ---------- drawing ----------
+  let tok = {};
+  function readTokens(){
+    const cs = getComputedStyle(document.documentElement);
+    for (const k of ['board','hole','ink','muted','wood','wood-edge','cobalt']) tok[k] = cs.getPropertyValue('--'+k).trim();
+  }
+  let scale = 1, dpr = 1;
+  function resize(){
+    const w = canvas.parentElement.clientWidth;
+    scale = w / W; dpr = window.devicePixelRatio || 1;
+    canvas.style.height = (H*scale) + 'px';
+    canvas.width = Math.round(w*dpr); canvas.height = Math.round(H*scale*dpr);
+  }
+
+  function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); }
+
+  function draw(now){
+    ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);
+    ctx.fillStyle = tok.board; ctx.fillRect(0,0,W,H);
+    // pegboard holes on a 25 mm grid
+    ctx.fillStyle = tok.hole;
+    for (let y=12.5; y<H; y+=25) for (let x=12.5; x<W; x+=25){ ctx.beginPath(); ctx.arc(x,y,3,0,7); ctx.fill(); }
+
+    // hopper
+    ctx.fillStyle = tok['wood-edge'];
+    ctx.beginPath(); ctx.moveTo(spawn.x-34,0); ctx.lineTo(spawn.x-16,26); ctx.lineTo(spawn.x+16,26); ctx.lineTo(spawn.x+34,0); ctx.lineTo(spawn.x+26,0); ctx.lineTo(spawn.x+12,20); ctx.lineTo(spawn.x-12,20); ctx.lineTo(spawn.x-26,0); ctx.closePath(); ctx.fill();
+
+    // pegs
+    for (const p of pegs){
+      ctx.fillStyle = tok['wood-edge']; ctx.beginPath(); ctx.arc(p.x,p.y+1.5,p.r,0,7); ctx.fill();
+      ctx.fillStyle = tok.wood; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill();
+    }
+
+    // ramps
+    ramps.forEach((rp,i) => {
+      ctx.save(); ctx.translate(rp.x, rp.y); ctx.rotate(rp.a);
+      const L = rp.len, T = RAMP_T;
+      ctx.fillStyle = tok['wood-edge']; roundRect(-L/2, -T/2+3, L, T, T/2); ctx.fill();
+      ctx.fillStyle = tok.wood; roundRect(-L/2, -T/2, L, T, T/2); ctx.fill();
+      ctx.strokeStyle = tok['wood-edge']; ctx.globalAlpha = .35; ctx.lineWidth = 1;
+      for (let k=-1;k<=1;k++){ ctx.beginPath(); ctx.moveTo(-L/2+10, k*3); ctx.bezierCurveTo(-L/6, k*3+2, L/6, k*3-2, L/2-10, k*3); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      // turn knob at the right end
+      ctx.fillStyle = (i === selected || i === dragIdx) ? tok.cobalt : tok.ink;
+      ctx.beginPath(); ctx.arc(L/2-2, 0, 9, 0, 7); ctx.fill();
+      ctx.fillStyle = tok.wood; ctx.beginPath(); ctx.arc(L/2-2, 0, 3, 0, 7); ctx.fill();
+      if (i === selected){ ctx.strokeStyle = tok.cobalt; ctx.lineWidth = 2; ctx.setLineDash([6,5]); roundRect(-L/2-6,-T/2-6,L+12,T+12,T); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.restore();
+    });
+
+    // cup
+    const s = cupSegs();
+    ctx.strokeStyle = flashT > 0 ? tok.cobalt : tok.ink; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(s[0][0],s[0][1]); ctx.lineTo(s[0][2],s[0][3]); ctx.lineTo(s[2][0],s[2][1]); ctx.lineTo(s[2][2],s[2][3]); ctx.stroke();
+
+    // marbles: glass with a highlight
+    for (const b of balls){
+      ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(b.x+2, b.y+3, R, R*.9, 0, 0, 7); ctx.fill();
+      const gr = ctx.createRadialGradient(b.x-R*.35, b.y-R*.4, 1, b.x, b.y, R);
+      gr.addColorStop(0, '#ffffffcc'); gr.addColorStop(.25, b.c); gr.addColorStop(1, shade(b.c));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(b.x,b.y,R,0,7); ctx.fill();
+    }
+  }
+  const shadeCache = {};
+  function shade(hex){
+    if (shadeCache[hex]) return shadeCache[hex];
+    const n = parseInt(hex.slice(1),16), f = .55;
+    return shadeCache[hex] = `rgb(${(n>>16)*f|0},${(n>>8&255)*f|0},${(n&255)*f|0})`;
+  }
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function frame(now){
+    let dt = Math.min(0.033, (now-last)/1000); last = now;
+    if (auto && now - lastDrop > 900){ drop(); lastDrop = now; }
+    const n = 8; for (let i=0;i<n;i++) step(dt/n);
+    if (flashT > 0){ flashT -= dt*2.5; cupEl.classList.toggle('flash', flashT > 0); }
+    draw(now);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- pointer ----------
+  let dragIdx = -1, dragMode = null, off = {x:0,y:0};
+  function toWorld(ev){ const r = canvas.getBoundingClientRect(); return {x:(ev.clientX-r.left)/scale, y:(ev.clientY-r.top)/scale}; }
+  function distToRamp(p, rp){
+    const [ax,ay,bx,by] = rampEnds(rp), ex=bx-ax, ey=by-ay;
+    let t = ((p.x-ax)*ex+(p.y-ay)*ey)/(ex*ex+ey*ey); t = Math.max(0,Math.min(1,t));
+    return Math.hypot(p.x-(ax+ex*t), p.y-(ay+ey*t));
+  }
+  function hitTest(p){
+    const tol = 14/Math.max(scale, .5);
+    for (let i=ramps.length-1;i>=0;i--){
+      const [, , bx, by] = rampEnds(ramps[i]);
+      if (Math.hypot(p.x-bx, p.y-by) < 14+tol) return {i, mode:'turn'};
+    }
+    for (let i=ramps.length-1;i>=0;i--) if (distToRamp(p, ramps[i]) < RAMP_T/2+tol*.7) return {i, mode:'move'};
+    return null;
+  }
+  canvas.addEventListener('pointerdown', ev => {
+    const p = toWorld(ev), h = hitTest(p);
+    if (h){
+      dragIdx = h.i; dragMode = h.mode; selected = h.i;
+      off = {x: ramps[h.i].x - p.x, y: ramps[h.i].y - p.y};
+      canvas.setPointerCapture(ev.pointerId); canvas.className = 'grabbing';
+    } else {
+      drop(Math.max(R, Math.min(W-R, p.x)), Math.max(R, p.y));
+    }
+  });
+  canvas.addEventListener('pointermove', ev => {
+    const p = toWorld(ev);
+    if (dragIdx < 0){ canvas.className = hitTest(p) ? 'grab' : ''; return; }
+    const rp = ramps[dragIdx];
+    if (dragMode === 'move'){
+      rp.x = Math.max(40, Math.min(W-40, p.x + off.x));
+      rp.y = Math.max(40, Math.min(H-30, p.y + off.y));
+    } else {
+      let a = Math.atan2(p.y-rp.y, p.x-rp.x);
+      rp.a = Math.max(-1.2, Math.min(1.2, a > Math.PI/2 ? a-Math.PI : a < -Math.PI/2 ? a+Math.PI : a));
+    }
+  });
+  const endDrag = () => { dragIdx = -1; canvas.className = ''; };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  canvas.addEventListener('keydown', ev => {
+    const k = ev.key;
+    if (k === ' '){ drop(); ev.preventDefault(); return; }
+    if (k === 'n' || k === 'N'){ selected = (selected+1) % ramps.length; ev.preventDefault(); return; }
+    if (selected < 0) return;
+    const rp = ramps[selected], st = ev.shiftKey ? 25 : 8;
+    if (k === 'ArrowLeft') rp.x -= st; else if (k === 'ArrowRight') rp.x += st;
+    else if (k === 'ArrowUp') rp.y -= st; else if (k === 'ArrowDown') rp.y += st;
+    else if (k === '[') rp.a = Math.max(-1.2, rp.a-0.05); else if (k === ']') rp.a = Math.min(1.2, rp.a+0.05);
+    else return;
+    ev.preventDefault();
+  });
+
+  // ---------- controls ----------
+  document.getElementById('drop').onclick = () => drop();
+  const autoBtn = document.getElementById('auto');
+  autoBtn.setAttribute('aria-pressed', auto);
+  autoBtn.onclick = () => { auto = !auto; autoBtn.setAttribute('aria-pressed', auto); };
+  document.getElementById('reset').onclick = () => load(layoutName);
+  const planets = [[1.62,'Moon'],[3.71,'Mars'],[9.81,'Earth'],[24.79,'Jupiter']];
+  const grav = document.getElementById('grav'), gravOut = document.getElementById('gravOut');
+  grav.oninput = () => {
+    g = +grav.value;
+    const near = planets.find(([v]) => Math.abs(v-g) < 0.3);
+    if (near){ g = near[0]; grav.value = g; }
+    gravOut.textContent = (near ? near[1]+', ' : '') + g.toFixed(2) + ' m/s²';
+  };
+  const bounce = document.getElementById('bounce'), bounceOut = document.getElementById('bounceOut');
+  bounce.oninput = () => {
+    e = +bounce.value;
+    bounceOut.textContent = e.toFixed(2) + (e <= 0.15 ? ', felt' : e <= 0.5 ? ', glass on birch' : e <= 0.75 ? ', glass on stone' : ', rubber');
+  };
+  document.querySelectorAll('[data-load]').forEach(b => b.onclick = () => {
+    load(b.dataset.load);
+    document.getElementById('stage').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block:'center'});
+  });
+
+  readTokens();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readTokens);
+  new MutationObserver(readTokens).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+  window.addEventListener('resize', resize);
+  resize(); load('cascade');
+  // pre-seed a few marbles so the first frame shows the run working
+  for (let i=0;i<3;i++){ drop(); for (let s=0;s<40*8;s++) step(1/60/8); }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
